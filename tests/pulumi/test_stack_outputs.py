@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import json
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +35,60 @@ artifact:
               # <<< infra outputs
             port: 8080
 """
+
+# One run of the stack: what goes in, and the files it writes.
+OUTPUTS = {
+    "DATAROBOT_USE_CASE_ID": "uc1",
+    "MEMORY_SPACE_ID": "ms1",
+    "MEM0_ENABLED": True,
+    "PORT_N": 3,
+    "API_TOKEN": "s3cret",
+}
+
+DOTENV = """\
+DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
+export MEMORY_SPACE_ID=old
+"""
+
+DOTENV_WRITTEN = """\
+DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
+export MEMORY_SPACE_ID=ms1
+DATAROBOT_USE_CASE_ID=uc1
+MEM0_ENABLED=true
+PORT_N=3
+"""
+
+MANIFEST_WRITTEN = """\
+name: my-agent
+useCaseId: uc1
+artifact:
+  spec:
+    containerGroups:
+      - containers:
+          - name: main
+            environmentVars:
+              - source: api-key
+              - source: string
+                name: LLM_MODEL
+                value: some-model
+              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.
+              - source: string
+                name: MEM0_ENABLED
+                value: "true"
+              - source: string
+                name: MEMORY_SPACE_ID
+                value: "ms1"
+              - source: string
+                name: PORT_N
+                value: "3"
+              # <<< infra outputs
+            port: 8080
+"""
+
+
+def stack_outputs() -> dict[str, Any]:
+    """OUTPUTS with API_TOKEN as a secret, which neither file gets."""
+    return {**OUTPUTS, "API_TOKEN": pulumi.Output.secret(OUTPUTS["API_TOKEN"])}
 
 
 class _Mocks(pulumi.runtime.Mocks):
@@ -86,10 +139,9 @@ def test_leaves_similar_names_alone():
 
 def test_write_dotenv(tmp_path):
     dotenv = tmp_path / ".env"
-    dotenv.write_text("DATAROBOT_USE_CASE_ID=\nLLM_MODEL=k\n")
-    outputs = {"DATAROBOT_USE_CASE_ID": pulumi.Output.from_input("uc1"), "MEMORY_SPACE_ID": "space", "ON": True}
-    run(so.write_dotenv, dotenv, outputs)
-    assert dotenv.read_text() == "DATAROBOT_USE_CASE_ID=uc1\nLLM_MODEL=k\nMEMORY_SPACE_ID=space\nON=true\n"
+    dotenv.write_text(DOTENV)
+    run(so.write_dotenv, dotenv, stack_outputs())
+    assert dotenv.read_text() == DOTENV_WRITTEN
 
 
 def test_write_dotenv_creates_the_file(tmp_path):
@@ -121,23 +173,8 @@ def test_names_must_be_env_shaped(tmp_path):
 # manifest
 
 
-def test_adds_outputs_sorted_and_quoted(tmp_path):
-    text = run_manifest(tmp_path, MANIFEST, {"MEMORY_SPACE_ID": "abc123", "A_FLAG": True, "PORT_N": 3})
-    assert (
-        "              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.\n"
-        "              - source: string\n"
-        "                name: A_FLAG\n"
-        '                value: "true"\n'
-        "              - source: string\n"
-        "                name: MEMORY_SPACE_ID\n"
-        '                value: "abc123"\n'
-        "              - source: string\n"
-        "                name: PORT_N\n"
-        '                value: "3"\n'
-        "              # <<< infra outputs\n"
-        "            port: 8080\n"
-    ) in text
-    assert text.startswith(MANIFEST.split("              # >>>")[0])
+def test_write_manifest(tmp_path):
+    assert run_manifest(tmp_path, MANIFEST, stack_outputs()) == MANIFEST_WRITTEN
 
 
 def test_change_and_remove(tmp_path):
