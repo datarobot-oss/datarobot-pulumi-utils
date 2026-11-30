@@ -45,9 +45,9 @@ import pulumi
 
 START_MARKER = "# >>> infra outputs"
 END_MARKER = "# <<< infra outputs"
-ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
-# A `name:` line of an environmentVars entry, uncommented (`- name: X` or `  name: X`).
-NAME_LINE = re.compile(r"^\s*(?:-\s+)?name:\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?\s*$")
+ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+# A `name:` line of an environmentVars entry, not commented out (`- name: X` or `  name: X  # note`).
+NAME_LINE = re.compile(r"^\s*(?:-\s+)?name:\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?\s*(?:#.*)?$")
 VALUE_LINE = re.compile(r"^\s*value:\s*(.*?)\s*$")
 USE_CASE_OUTPUT = "DATAROBOT_USE_CASE_ID"
 USE_CASE_LINE = re.compile(r"^useCaseId:.*$")
@@ -74,7 +74,7 @@ def _when_resolved(
 
     Returns the Output of that call (None in preview), so a caller or a test can wait for the write.
     """
-    bad = [name for name in outputs if not ENV_NAME.match(name)]
+    bad = [name for name in outputs if not ENV_NAME.fullmatch(name)]
     if bad:
         raise ValueError(f"not environment variable names: {', '.join(bad)}")
     if pulumi.runtime.is_dry_run():
@@ -105,16 +105,16 @@ def _when_resolved(
 
 
 def _write_dotenv(path: Path, values: dict[str, str]) -> None:
-    text = path.read_text() if path.exists() else ""
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
     new_text = set_dotenv(text, values)
     if new_text != text:
-        path.write_text(new_text)
+        path.write_text(new_text, encoding="utf-8")
         pulumi.log.info(f"wrote {', '.join(values)} to {path}")
 
 
 def _write_manifest(path: Path, values: dict[str, str]) -> None:
     use_case_id = values.pop(USE_CASE_OUTPUT, None)
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     new_text, previous = update_manifest(text, values)
     changes = describe_changes(previous, values)
     if use_case_id:
@@ -122,7 +122,7 @@ def _write_manifest(path: Path, values: dict[str, str]) -> None:
         if f"useCaseId: {use_case_id}\n" not in text:
             changes.append(f"  ~ useCaseId: {use_case_id}")
     if new_text != text:
-        path.write_text(new_text)
+        path.write_text(new_text, encoding="utf-8")
         pulumi.log.info("\n".join([f"updated {path}:", *changes]))
 
 
@@ -158,8 +158,15 @@ def _find_block(lines: list[str]) -> tuple[int, int, str]:
             f"expected one '{START_MARKER}' line followed by one '{END_MARKER}' line in environmentVars"
         )
     start = starts[0]
-    # Entries line up with the list item before the block; a formatter may have moved the comments.
-    item = next((line for line in reversed(lines[:start]) if line.lstrip().startswith("- ")), lines[start])
+    # Entries line up with the list item before the block, since a formatter may have moved the
+    # comments. With no item before it in environmentVars, they line up with the start marker.
+    item = lines[start]
+    for line in reversed(lines[:start]):
+        if line.strip() == "environmentVars:":
+            break
+        if line.lstrip().startswith("- "):
+            item = line
+            break
     indent = item[: len(item) - len(item.lstrip())]
     return start, ends[0], indent
 

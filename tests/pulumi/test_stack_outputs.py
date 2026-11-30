@@ -114,6 +114,8 @@ def test_secrets_are_skipped(tmp_path):
 def test_names_must_be_env_shaped(tmp_path):
     with pytest.raises(ValueError, match="memory_space_id"):
         so.write_dotenv(tmp_path / ".env", {"memory_space_id": "a"})
+    with pytest.raises(ValueError):
+        so.write_dotenv(tmp_path / ".env", {"MEMORY_SPACE_ID\n": "a"})
 
 
 # manifest
@@ -201,6 +203,25 @@ def test_name_clash_fails(tmp_path):
     with pytest.raises(so.ManifestError, match="LLM_MODEL declared both"):
         run_manifest(tmp_path, MANIFEST, {"LLM_MODEL": "other"})
     assert (tmp_path / ".datarobot.yaml").read_text() == MANIFEST
+
+
+def test_name_with_trailing_comment_clashes():
+    with pytest.raises(so.ManifestError, match="LLM_MODEL declared both"):
+        so.update_manifest(MANIFEST.replace("name: LLM_MODEL", "name: LLM_MODEL  # set by hand"), {"LLM_MODEL": "x"})
+
+
+def test_empty_environment_vars_lines_up_with_marker():
+    manifest = "- name: main\n  environmentVars:\n    # >>> infra outputs\n    # <<< infra outputs\n"
+    text, _ = so.update_manifest(manifest, {"A": "1"})
+    assert text == (
+        "- name: main\n"
+        "  environmentVars:\n"
+        "    # >>> infra outputs\n"
+        "    - source: string\n"
+        "      name: A\n"
+        '      value: "1"\n'
+        "    # <<< infra outputs\n"
+    )
 
 
 def test_commented_names_do_not_clash(tmp_path):
