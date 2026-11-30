@@ -32,7 +32,7 @@ artifact:
               - source: string
                 name: LLM_MODEL
                 value: some-model
-              # >>> infra outputs: written by `task infra:env`. Don't edit by hand.
+              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.
               # <<< infra outputs
             port: 8080
 """
@@ -122,7 +122,7 @@ def test_names_must_be_env_shaped(tmp_path):
 def test_adds_outputs_sorted_and_quoted(tmp_path):
     text = run_manifest(tmp_path, MANIFEST, {"MEMORY_SPACE_ID": "abc123", "A_FLAG": True, "PORT_N": 3})
     assert (
-        "              # >>> infra outputs: written by `task infra:env`. Don't edit by hand.\n"
+        "              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.\n"
         "              - source: string\n"
         "                name: A_FLAG\n"
         '                value: "true"\n'

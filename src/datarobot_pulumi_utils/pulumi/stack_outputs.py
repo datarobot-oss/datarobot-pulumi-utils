@@ -59,12 +59,12 @@ class ManifestError(Exception):
 
 def write_dotenv(path: str | Path, outputs: Mapping[str, pulumi.Input[Any]]) -> pulumi.Output[None] | None:
     """Write ``outputs`` into the .env file at ``path`` once they resolve. See the module docstring."""
-    return _when_resolved(outputs, lambda env: _write_dotenv(Path(path), env))
+    return _when_resolved(outputs, lambda values: _write_dotenv(Path(path), values))
 
 
 def write_manifest(path: str | Path, outputs: Mapping[str, pulumi.Input[Any]]) -> pulumi.Output[None] | None:
     """Write ``outputs`` into the manifest at ``path`` once they resolve. See the module docstring."""
-    return _when_resolved(outputs, lambda env: _write_manifest(Path(path), env))
+    return _when_resolved(outputs, lambda values: _write_manifest(Path(path), values))
 
 
 def _when_resolved(
@@ -86,37 +86,37 @@ def _when_resolved(
 
     def _write(args: list[Any]) -> None:
         # `Output.all()` with no outputs resolves to [], not {}.
-        values, is_secret = dict(args[0]), dict(args[1])
-        env: dict[str, str] = {}
-        for name, value in sorted(values.items()):
+        raw, is_secret = dict(args[0]), dict(args[1])
+        values: dict[str, str] = {}
+        for name, value in sorted(raw.items()):
             if is_secret[name]:
                 pulumi.log.warn(
                     f"skipped {name}: it is a secret. Store it as a DataRobot credential and export its id."
                 )
             elif isinstance(value, bool):
-                env[name] = "true" if value else "false"
+                values[name] = "true" if value else "false"
             elif isinstance(value, (str, int, float)):
-                env[name] = str(value)
+                values[name] = str(value)
             else:
                 pulumi.log.warn(f"skipped {name}: only string, number and bool outputs are written")
-        write(env)
+        write(values)
 
     return pulumi.Output.all(pulumi.Output.all(**resolved), pulumi.Output.all(**secret)).apply(_write)
 
 
-def _write_dotenv(path: Path, env: dict[str, str]) -> None:
+def _write_dotenv(path: Path, values: dict[str, str]) -> None:
     text = path.read_text() if path.exists() else ""
-    new_text = set_dotenv(text, env)
+    new_text = set_dotenv(text, values)
     if new_text != text:
         path.write_text(new_text)
-        pulumi.log.info(f"wrote {', '.join(env)} to {path}")
+        pulumi.log.info(f"wrote {', '.join(values)} to {path}")
 
 
-def _write_manifest(path: Path, env: dict[str, str]) -> None:
-    use_case_id = env.pop(USE_CASE_OUTPUT, None)
+def _write_manifest(path: Path, values: dict[str, str]) -> None:
+    use_case_id = values.pop(USE_CASE_OUTPUT, None)
     text = path.read_text()
-    new_text, previous = update_manifest(text, env)
-    changes = describe_changes(previous, env)
+    new_text, previous = update_manifest(text, values)
+    changes = describe_changes(previous, values)
     if use_case_id:
         new_text = set_use_case(new_text, use_case_id)
         if f"useCaseId: {use_case_id}\n" not in text:
@@ -182,20 +182,23 @@ def _parse_block(block: list[str]) -> dict[str, str]:
     return entries
 
 
-def _render_block(env: Mapping[str, str], indent: str) -> list[str]:
+def _render_block(values: Mapping[str, str], indent: str) -> list[str]:
     out: list[str] = []
-    for name in sorted(env):
+    for name in sorted(values):
         out += [
             f"{indent}- source: string\n",
             f"{indent}  name: {name}\n",
             # A JSON string is a valid YAML double-quoted scalar.
-            f"{indent}  value: {json.dumps(env[name])}\n",
+            f"{indent}  value: {json.dumps(values[name])}\n",
         ]
     return out
 
 
-def update_manifest(text: str, env: Mapping[str, str]) -> tuple[str, dict[str, str]]:
-    """Rewrite the marked block for ``env``. Return (new text, the block's previous entries)."""
+def update_manifest(text: str, values: Mapping[str, str]) -> tuple[str, dict[str, str]]:
+    """Manifest ``text`` with its infra outputs block rewritten for ``values``.
+
+    Return (new text, the block's previous entries).
+    """
     lines = text.splitlines(keepends=True)
     start, end, indent = _find_block(lines)
     previous = _parse_block(lines[start + 1 : end])
@@ -204,12 +207,12 @@ def update_manifest(text: str, env: Mapping[str, str]) -> tuple[str, dict[str, s
         for i, line in enumerate(lines)
         if not (start <= i <= end) and not line.lstrip().startswith("#") and (m := NAME_LINE.match(line))
     }
-    clashes = sorted(outside & set(env))
+    clashes = sorted(outside & set(values))
     if clashes:
         raise ManifestError(
             f"{', '.join(clashes)} declared both by the stack and outside the infra outputs block; remove one of them"
         )
-    new_lines = lines[: start + 1] + _render_block(env, indent) + lines[end:]
+    new_lines = lines[: start + 1] + _render_block(values, indent) + lines[end:]
     return "".join(new_lines), previous
 
 
