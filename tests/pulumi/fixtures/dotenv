@@ -1,0 +1,2 @@
+DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
+export MEMORY_SPACE_ID=old

@@ -19,24 +19,13 @@ import pytest
 
 from datarobot_pulumi_utils.pulumi import stack_outputs as so
 
-MANIFEST = """\
-name: my-agent
-artifact:
-  spec:
-    containerGroups:
-      - containers:
-          - name: main
-            environmentVars:
-              - source: api-key
-              - source: string
-                name: LLM_MODEL
-                value: some-model
-              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.
-              # <<< infra outputs
-            port: 8080
-"""
+FIXTURES = Path(__file__).parent / "fixtures"
+# One stack run: OUTPUTS go in, the `.written` fixtures are the files it writes.
+MANIFEST = (FIXTURES / "manifest.yaml").read_text()
+MANIFEST_WRITTEN = (FIXTURES / "manifest.written.yaml").read_text()
+DOTENV = (FIXTURES / "dotenv").read_text()
+DOTENV_WRITTEN = (FIXTURES / "dotenv.written").read_text()
 
-# One run of the stack: what goes in, and the files it writes.
 OUTPUTS = {
     "DATAROBOT_USE_CASE_ID": "uc1",
     "MEMORY_SPACE_ID": "ms1",
@@ -44,46 +33,6 @@ OUTPUTS = {
     "PORT_N": 3,
     "API_TOKEN": "s3cret",
 }
-
-DOTENV = """\
-DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
-export MEMORY_SPACE_ID=old
-"""
-
-DOTENV_WRITTEN = """\
-DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
-export MEMORY_SPACE_ID=ms1
-DATAROBOT_USE_CASE_ID=uc1
-MEM0_ENABLED=true
-PORT_N=3
-"""
-
-MANIFEST_WRITTEN = """\
-name: my-agent
-useCaseId: uc1
-artifact:
-  spec:
-    containerGroups:
-      - containers:
-          - name: main
-            environmentVars:
-              - source: api-key
-              - source: string
-                name: LLM_MODEL
-                value: some-model
-              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.
-              - source: string
-                name: MEM0_ENABLED
-                value: "true"
-              - source: string
-                name: MEMORY_SPACE_ID
-                value: "ms1"
-              - source: string
-                name: PORT_N
-                value: "3"
-              # <<< infra outputs
-            port: 8080
-"""
 
 
 def stack_outputs() -> dict[str, Any]:

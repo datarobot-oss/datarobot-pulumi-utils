@@ -37,5 +37,6 @@ header:
     - '**/*.json'
     - '**/*.md'
     - '**/py.typed'
+    - 'tests/**/fixtures/**'
 
   comment: on-failure

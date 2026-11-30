@@ -1,0 +1,5 @@
+DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
+export MEMORY_SPACE_ID=ms1
+DATAROBOT_USE_CASE_ID=uc1
+MEM0_ENABLED=true
+PORT_N=3

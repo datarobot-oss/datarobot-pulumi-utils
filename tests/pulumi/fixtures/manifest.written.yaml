@@ -1,0 +1,24 @@
+name: my-agent
+useCaseId: uc1
+artifact:
+  spec:
+    containerGroups:
+      - containers:
+          - name: main
+            environmentVars:
+              - source: api-key
+              - source: string
+                name: LLM_MODEL
+                value: some-model
+              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.
+              - source: string
+                name: MEM0_ENABLED
+                value: "true"
+              - source: string
+                name: MEMORY_SPACE_ID
+                value: "ms1"
+              - source: string
+                name: PORT_N
+                value: "3"
+              # <<< infra outputs
+            port: 8080
