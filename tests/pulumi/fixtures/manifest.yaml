@@ -1,0 +1,14 @@
+name: my-agent
+artifact:
+  spec:
+    containerGroups:
+      - containers:
+          - name: main
+            environmentVars:
+              - source: api-key
+              - source: string
+                name: LLM_MODEL
+                value: some-model
+              # >>> infra outputs: written by `pulumi up`. Don't edit by hand.
+              # <<< infra outputs
+            port: 8080
