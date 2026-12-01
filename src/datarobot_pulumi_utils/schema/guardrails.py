@@ -45,7 +45,7 @@ class Stage(StrEnum):
 class ModerationAction(StrEnum):
     BLOCK = "block"
     REPORT = "report"
-    REPORT_AND_BLOCK = "reportAndBlock"
+    REPLACE = "replace"
 
 
 class GuardConditionComparator(StrEnum):
