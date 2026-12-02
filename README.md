@@ -143,6 +143,15 @@ pip install "datarobot-pulumi-utils[llm]"
 uv add "datarobot-pulumi-utils[llm]"
 ```
 
+`pulumi.papermill` (running notebooks) needs `nbclient`, `nbformat` and `ipykernel`, which ship
+as the optional `papermill` extra:
+
+```bash
+pip install "datarobot-pulumi-utils[papermill]"
+# or
+uv add "datarobot-pulumi-utils[papermill]"
+```
+
 Requires Python 3.10+.
 
 ## Development

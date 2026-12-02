@@ -11,15 +11,25 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import importlib.util
 import os
 import pathlib
 from typing import Any, Dict, Optional
 
-import nbformat
 import pulumi
 import yaml
-from nbclient import NotebookClient
 from pulumi import Input, Output, dynamic
+
+# The optional `papermill` extra. ipykernel is never imported here, but nbclient needs it to start a kernel.
+_missing = [name for name in ("nbclient", "nbformat", "ipykernel") if importlib.util.find_spec(name) is None]
+if _missing:
+    raise ImportError(
+        f"datarobot_pulumi_utils.pulumi.papermill needs {', '.join(_missing)}, from the optional 'papermill' "
+        "extra. Install it with: pip install 'datarobot-pulumi-utils[papermill]'"
+    )
+
+import nbformat  # noqa: E402
+from nbclient import NotebookClient  # noqa: E402
 
 
 class PapermillProvider(dynamic.ResourceProvider):
