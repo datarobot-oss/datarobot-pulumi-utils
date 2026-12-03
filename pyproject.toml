@@ -34,15 +34,14 @@ dependencies = [
     "pydantic>=2.7.4,<3.0",
     "datarobot>=3.5.2,<4.0",
     "PyYAML>=6.0.2,<7.0",
-    "nbclient>=0.7.0,<1.0",
-    "nbformat>=5.1.0,<6.0",
-    "ipykernel>=6.0.0,<8.0",
 ]
 
 [project.optional-dependencies]
 # `litellm` is heavy and only common.llm_validation.verify_llm() needs it, so it is an
 # opt-in extra rather than a base dependency.
 llm = ["litellm[google]>=1.91.1,<2.0.0"]
+# Only pulumi.papermill (running notebooks) needs these.
+papermill = ["nbclient>=0.7.0,<1.0", "nbformat>=5.1.0,<6.0", "ipykernel>=6.0.0,<8.0"]
 
 [project.urls]
 Homepage = "https://datarobot.com"
@@ -57,6 +56,10 @@ dev = [
     "types-pyyaml>=6.0.12.20241230",
     # Optional `llm` extra, installed for dev so CI type-checks and tests that code path.
     "litellm>=1.91.1,<2.0.0",
+    # Optional `papermill` extra, for the same reason.
+    "nbclient>=0.7.0,<1.0",
+    "nbformat>=5.1.0,<6.0",
+    "ipykernel>=6.0.0,<8.0",
 ]
 
 [build-system]
